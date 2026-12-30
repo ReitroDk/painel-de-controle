@@ -1,0 +1,7 @@
+{
+  "autor": "gerado por exemplo/gerar_midia.py",
+  "tecnica": "senoides sobrepostas",
+  "camadas": 70,
+  "paleta": ["#3c6ec8", "#dc6e6e"],
+  "revisado": false
+}

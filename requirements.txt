@@ -1,0 +1,3 @@
+# Fora estas duas, é tudo biblioteca padrão do Python (http.server, json, re).
+Markdown>=3.4    # renderiza o .md na tela
+Pillow>=9.0      # miniaturas da galeria; sem ela, os itens entram sem miniatura

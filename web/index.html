@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Painel de Controle</title>
+<link rel="stylesheet" href="/web/estilo.css">
+</head>
+<body>
+<header id="topo">
+  <button id="btlado" title="ocultar o sumário (tecla s)" aria-label="ocultar o sumário">‹‹</button>
+  <div class="marca">Painel de <b>Controle</b></div>
+  <nav class="abas">
+    <button class="aba ativa" data-aba="docs">documentos</button>
+    <button class="aba" data-aba="galeria">galeria</button>
+    <button class="aba" data-aba="revisao">revisões <span id="selo-revisao" class="selo"></span></button>
+  </nav>
+  <button id="btmodo" title="trocar para revisão (tecla r)">visualização</button>
+  <span id="gravacao"></span>
+  <input id="busca" placeholder="buscar em tudo…" autocomplete="off">
+  <button id="btrecarregar" hidden title="o Claude mudou a interface; recarregue para pegar a versão nova">↻ nova versão — recarregar</button>
+  <button id="btnotif" hidden title="deixar o navegador avisar quando o Claude responder">ativar avisos</button>
+  <span id="vigia" title="o Claude está escutando a fila?"></span>
+  <span id="estadoservidor" title="estado do servidor"></span>
+</header>
+
+<div id="corpo">
+  <aside id="lado">
+    <div class="grupo">
+      <div class="rotulo">visões</div>
+      <div id="visoes">
+        <button class="visao ativa" data-v="tudo">tudo</button>
+        <button class="visao" data-v="agora">o que importa agora</button>
+        <button class="visao" data-v="dono">precisa de mim</button>
+        <button class="visao" data-v="claude">trabalho do Claude</button>
+        <button class="visao" data-v="recente">alterado recentemente</button>
+        <button class="visao" data-v="minhas">com revisão minha</button>
+        <button class="visao" data-v="historico">histórico</button>
+      </div>
+    </div>
+    <div class="grupo" id="lista-docs"></div>
+    <div class="grupo" id="filtros-galeria" hidden></div>
+  </aside>
+
+  <main id="principal">
+    <section id="painel-docs"></section>
+    <section id="painel-galeria" hidden></section>
+    <section id="painel-revisao" hidden></section>
+  </main>
+</div>
+
+<div id="lupa" hidden><div id="lupa-conteudo"></div></div>
+<div id="janela" hidden><div id="janela-caixa"></div></div>
+<script src="/web/app.js"></script>
+</body>
+</html>

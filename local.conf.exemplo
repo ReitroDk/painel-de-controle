@@ -1,0 +1,29 @@
+# Copie para local.conf e ajuste. local.conf não vai para o repositório.
+#
+# Onde estão os documentos que o Painel lê. Sem isto, ele mostra os .md de
+# exemplo/md/, que servem só para ver o formato funcionando.
+#export PAINEL_MD=/caminho/do/seu/projeto/output/md
+
+# A raiz da mídia que a galeria serve (imagens, vídeos). Opcional.
+#export PAINEL_OUT=/caminho/do/seu/projeto/output
+
+# Quem é o dono, do ponto de vista dos dados. É a palavra gravada em `autor`
+# em cada evento e usada no `acao:` do front matter dos .md.
+# ⚠️ ESCOLHA UMA VEZ, no começo. Trocar num projeto que já tem revisões faz o
+#    Painel não reconhecer nada do que já estava gravado.
+#export PAINEL_DONO=owner
+#export PAINEL_DONO_NOME=Owner
+
+# Porta padrão quando iniciar.sh é chamado sem argumento.
+#export PAINEL_PORTA=8765
+
+# Onde gravar o log do servidor.
+#export PAINEL_LOG=/caminho/para/painel.log
+
+# Comando a rodar antes de subir (reindexar a galeria, por exemplo). Opcional.
+#export PAINEL_PRE="python3 /caminho/do/seu/projeto/scripts/indexar_galeria.py"
+
+# Endereço de escuta. MUDE SÓ SE SOUBER O QUE ESTÁ FAZENDO: o Painel não tem
+# autenticação, então qualquer endereço que não seja 127.0.0.1 entrega leitura e
+# escrita a quem alcançar a porta.
+#export PAINEL_BIND=127.0.0.1

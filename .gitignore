@@ -1,0 +1,14 @@
+# Os dados são de quem roda o Painel, nunca do repositório.
+# anotacoes.json é a camada de revisão: o único dado daqui que não dá para
+# regerar a partir de outra coisa. backups/ e thumbs/ passam fácil das dezenas
+# de MB. Nada disso tem por que viajar com o código.
+dados/
+
+# A configuração desta máquina: caminhos, nome do dono, porta.
+local.conf
+
+logs/
+__pycache__/
+*.py[cod]
+*.bak
+*.tmp
