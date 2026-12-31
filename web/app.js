@@ -327,7 +327,11 @@ function selosSecao(s){
   if (s.conferir) partes.push('precisa conferir');
   if (s.conflitos) partes.push('conflito');
   if (!partes.length) return '';
-  return `<span class="selo rev">${esc(partes.join(' · '))}</span>`;
+  /* `selo-rev`, não `rev`: `.rev` sozinho é o CARTÃO de revisão, e a etiqueta
+     herdava o padding, a borda de 3px e os cantos dele — ficava 60% mais alta
+     que as tags ao lado e fora de alinhamento. Modificador de `.selo` leva o
+     prefixo para não colidir com nome de bloco. */
+  return `<span class="selo selo-rev">${esc(partes.join(' · '))}</span>`;
 }
 const pendentesSecao = (doc, sid) => evsSecao(doc, sid).filter(x => x.estado === 'novo');
 

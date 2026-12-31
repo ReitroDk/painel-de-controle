@@ -74,6 +74,15 @@ body.sem-lado #principal{padding-left:3rem;padding-right:3rem}
  border-bottom:1px solid var(--bd);cursor:pointer}
 .sec-cab h2{margin:0;font-size:.9rem;color:#dbe4f5;flex:1}
 .sec-cab .idsec{font:10px ui-monospace,monospace;color:#4d5663}
+/* o .tags nasce com margem de cima para ficar numa linha própria no cabeçalho
+   do documento; aqui ele é um item de uma linha centrada, e a margem só
+   desalinhava o grupo em relação ao selo ao lado */
+.sec-cab .tags{margin-top:0}
+/* o selo e as tags dividem a mesma linha, então dividem a mesma caixa: mesma
+   fonte, mesmo padding, e uma borda transparente para o modelo de caixa bater.
+   Escopo no .sec-cab de propósito — o mesmo .selo é o contador da aba lá em
+   cima, que é pequeno e redondo e tem de continuar assim. */
+.sec-cab .selo{font-size:.66rem;padding:.12rem .45rem;border:1px solid transparent}
 .sec-corpo{padding:.2rem 1rem 1rem;line-height:1.65}
 .sec.fechada .sec-corpo{display:none}
 .sec-corpo h2,.sec-corpo h3{font-size:.95rem;color:var(--ac);margin:1.1rem 0 .4rem}
@@ -149,7 +158,7 @@ body.modo-rev #topo{box-shadow:inset 0 -2px 0 var(--dono)}
 #gravacao.salvando{color:#c9a227}#gravacao.salvo{color:#6fbf8a}
 #gravacao.erro{color:#ff8b7a;font-weight:600}
 
-.selo.rev{background:#2a2012;color:#e5b072}
+.selo.selo-rev{background:#2a2012;color:#e5b072}
 .sec.tem-rev{border-left:3px solid var(--dono)}
 
 /* revisões já encerradas, recolhidas atrás de uma linha */
