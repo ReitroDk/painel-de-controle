@@ -564,7 +564,7 @@ function ficha(i){
         spellcheck="false">${esc(r?.texto || '')}</textarea>
       <div class="form-bts"><button class="bt-rev primario" id="salvar-coment">salvar observação</button>
         <button class="bt-rev" id="bt-sensivel" data-id="${i.id}">${sensivel(i)
-          ? '🔓 não é sensível' : '🔒 marcar como sensível'}</button></div>
+          ? 'desmarcar como sensível' : 'marcar como sensível'}</button></div>
       <div class="nota-aviso">Isto registra a sua decisão. O Painel não apaga nem move nenhum arquivo.</div>
     </div>`;
   const lista = E.percurso || E.listaGaleria || E.galeria.itens.map(x => x.id);
@@ -590,7 +590,7 @@ function ficha(i){
       ${linha('arquivo', `<code>${esc(i.caminho_real || i.arquivo)}</code>`)}
       ${/* o resto do que o indexador achou, como veio: a galeria não sabe o que
             são esses campos, e é por isso que ela serve para qualquer coleção */
-        Object.entries(p).map(([k, v]) => linha(rotuloParam(k), valorParam(v))).join('')}
+        Object.entries(p).map(([k, v]) => linha(esc(rotuloParam(k)), valorParam(v))).join('')}
       ${irmas.length ? `<div class="rotulo" style="margin-top:.8rem">outros itens da mesma coleção (${irmas.length})</div>
         <div class="irmas">${irmas.slice(0,12).map(x =>
           `<img src="/thumb/${x.miniatura}" title="${esc(x.nome)}" data-ir="${x.id}">`).join('')}</div>` : ''}
@@ -1603,7 +1603,12 @@ document.addEventListener('click', async ev => {
       headers:{'Content-Type':'application/json'}, body: JSON.stringify({id, marcar})});
     E.sensiveis = r?.ids || E.sensiveis;
     if (E.aba === 'galeria') desenharGaleria(true);
+    // mesma armadilha de salvarGaleria: redesenhar a ficha recria o textarea a
+    // partir do texto GRAVADO, então o que está sendo escrito tem de voltar
+    const digitado = $('#coment-galeria')?.value;
     $('#lupa-conteudo').innerHTML = ficha(E.galeria.itens.find(x => x.id === id));
+    const cx = $('#coment-galeria');
+    if (cx && digitado != null && digitado !== cx.value) cx.value = digitado;
     return;
   }
   if (alvo.classList.contains('revelar')) {

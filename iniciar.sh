@@ -29,7 +29,11 @@ fi
 
 # Primeira vez: sem índice de galeria, monta um. Sem isto a aba da galeria
 # nasceria vazia num clone recém-feito, sem dizer o que fazer a respeito.
-if [ ! -f "${PAINEL_DADOS:-$DIR/dados}/galeria.json" ]; then
+# Onde fica dados/ é o config que sabe (ele lê o local.conf e o PAINEL_DIR);
+# chutar "$DIR/dados" aqui erraria justamente quando PAINEL_DIR aponta para uma
+# cópia, que é o caso para o qual essa variável existe.
+DADOS=$(python3 -c "import sys;sys.path.insert(0,'$DIR/lib');import config;print(config.DADOS)" 2>/dev/null || echo "$DIR/dados")
+if [ ! -f "$DADOS/galeria.json" ]; then
   python3 "$DIR/indexar_galeria.py" 2>&1 | sed 's/^/  galeria: /'
 fi
 

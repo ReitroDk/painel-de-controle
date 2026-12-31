@@ -141,6 +141,8 @@ def main():
                 ok = thumb_imagem(caminho, destino) if tipo == "imagem" else thumb_video(caminho, destino)
             else:
                 ok = True
+            # a de antes continua servindo se a geração de agora não deu certo
+            if not ok and os.path.exists(destino): ok = True
             if ok: usadas.add(mini)
             w, h, dur = medidas(caminho, tipo)
             itens.append({
@@ -157,10 +159,31 @@ def main():
                 "params": extras(caminho),
             })
 
-    # miniatura de arquivo que sumiu não precisa ficar ocupando disco
+    # Indexar uma SUBPASTA não pode jogar fora o resto do índice. O argumento
+    # lê-se como "reindexe esta parte", então os itens de fora da parte varrida
+    # são preservados como estavam, e só os de dentro são substituídos.
+    if os.path.abspath(RAIZ) != os.path.abspath(OUT):
+        try:
+            antigos = (json.load(open(ALVO, encoding="utf-8")) or {}).get("itens") or []
+        except Exception:
+            antigos = []
+        dentro = os.path.relpath(RAIZ, os.path.abspath(OUT)).replace(os.sep, "/") + "/"
+        novos = {x["id"] for x in itens}
+        for x in antigos:
+            arq = (x.get("arquivo") or "")
+            if not arq.startswith(dentro) and x.get("id") not in novos:
+                itens.append(x)
+                if x.get("miniatura"): usadas.add(x["miniatura"])
+        itens.sort(key=lambda x: x.get("arquivo") or "")
+
+    # Miniatura de arquivo que sumiu não precisa ocupar disco. Mas o critério é
+    # "não existe mais um item com esse id", NUNCA "a geração falhou agora":
+    # sem Pillow, toda geração de imagem falha, e apagar por falha destruiria de
+    # uma vez as miniaturas boas de todas as execuções anteriores.
+    esperadas = {f"{x['id']}.jpg" for x in itens}
     orfas = 0
     for f in os.listdir(THUMBS):
-        if f.endswith(".jpg") and f not in usadas:
+        if f.endswith(".jpg") and f not in esperadas:
             os.remove(os.path.join(THUMBS, f)); orfas += 1
 
     os.makedirs(DADOS, exist_ok=True)

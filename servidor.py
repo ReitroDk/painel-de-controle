@@ -358,7 +358,26 @@ class Painel(BaseHTTPRequestHandler):
     def ler_json(self):
         return getattr(self, "_corpo", None)
 
-    def do_POST(self):
+    def _protegido(self, fn):
+        """Responde 500 em vez de derrubar a conexão.
+
+        Sem isto, uma exceção numa rota de escrita fecha o socket sem resposta:
+        o fetch do navegador falha sem corpo, nada aparece no console da página,
+        e o botão parece apenas não fazer nada. Foi assim que uma chamada a um
+        método que não existe (`self.corpo()`) ficou escondida no POST de
+        /api/sensiveis — o do_GET já se protegia, o do_POST não."""
+        try:
+            fn()
+        except BrokenPipeError:
+            pass
+        except Exception as e:
+            try: self.responder({"erro": str(e)}, codigo=500)
+            except Exception: pass
+
+    def do_POST(self):  self._protegido(self._post)
+    def do_PATCH(self): self._protegido(self._patch)
+
+    def _post(self):
         self.drenar()
         if self.origem_estranha():
             return self.responder({"erro": "origem não permitida"}, codigo=403)
@@ -482,26 +501,30 @@ class Painel(BaseHTTPRequestHandler):
         # então "encerrada pelo dono" nunca se confunde com trabalho do agente.
         # ----- destacar uma mensagem, para o agente saber de qual o dono fala
         if u.path == "/api/sensiveis":
-            c = self.corpo()
-            caminho = f"{DADOS}/sensiveis.json"
-            try:
-                d = json.load(open(caminho, encoding="utf-8"))
-            except Exception:
-                d = {"ids": []}
-            ids = set(d.get("ids") or [])
+            c = self.ler_json() or {}
             alvo = (c.get("id") or "").strip()
             if not alvo:
                 return self.responder({"erro": "sem id"}, 400)
-            if c.get("marcar"):
-                ids.add(alvo)
-            else:
-                ids.discard(alvo)
-            d["ids"] = sorted(ids)
-            d["atualizado"] = time.strftime("%Y-%m-%d")
-            tmp = caminho + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(d, f, indent=1, ensure_ascii=False)
-            os.replace(tmp, caminho)      # troca atomica: nunca meio-arquivo
+            caminho = f"{DADOS}/sensiveis.json"
+            # ler-alterar-gravar precisa da trava como toda escrita daqui: são
+            # threads, e duas marcações ao mesmo tempo perderiam uma
+            with _trava:
+                try:
+                    d = json.load(open(caminho, encoding="utf-8"))
+                except Exception:
+                    d = {"ids": []}
+                ids = set(d.get("ids") or [])
+                if c.get("marcar"):
+                    ids.add(alvo)
+                else:
+                    ids.discard(alvo)
+                d["ids"] = sorted(ids)
+                d["atualizado"] = time.strftime("%Y-%m-%d")
+                os.makedirs(DADOS, exist_ok=True)
+                tmp = caminho + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(d, f, indent=1, ensure_ascii=False)
+                os.replace(tmp, caminho)      # troca atomica: nunca meio-arquivo
             return self.responder({"ids": d["ids"]})
 
         if u.path == "/api/marcar":
@@ -650,7 +673,7 @@ class Painel(BaseHTTPRequestHandler):
             gravar_anotacoes(d)
         return self.responder({"ok": True, "evento": ev})
 
-    def do_PATCH(self):
+    def _patch(self):
         self.drenar()
         if self.origem_estranha():
             return self.responder({"erro": "origem não permitida"}, codigo=403)
@@ -798,6 +821,14 @@ class Painel(BaseHTTPRequestHandler):
             if rota == "/api/busca":
                 return self.responder(busca(q.get("q", [""])[0]))
             if rota == "/api/galeria":
+                # Índice ausente é o estado NORMAL de quem acabou de clonar e
+                # subiu o servidor na mão. Devolver 404 fazia o api() do cliente
+                # lançar dentro do trocarAba, e a aba ficava em branco sem dizer
+                # nada. Uma galeria vazia com o motivo é uma resposta.
+                if not os.path.exists(f"{DADOS}/galeria.json"):
+                    return self.responder({"gerado_em": None, "itens": [],
+                                           "aviso": "nenhum índice de galeria ainda — "
+                                                    "rode: python3 indexar_galeria.py"})
                 return self.arquivo(f"{DADOS}/galeria.json", DADOS)
             if rota == "/api/sensiveis":
                 # os itens que a tela borra por padrão, no modo público.

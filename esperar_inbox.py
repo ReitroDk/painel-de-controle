@@ -70,7 +70,14 @@ def bater(ativo=True):
         pass
 
 def arg(nome, padrao):
-    return type(padrao)(sys.argv[sys.argv.index(nome) + 1]) if nome in sys.argv else padrao
+    if nome not in sys.argv: return padrao
+    i = sys.argv.index(nome) + 1
+    if i >= len(sys.argv):
+        sys.exit(f"{nome} precisa de um valor. Ex.: {nome} {padrao}")
+    try:
+        return type(padrao)(sys.argv[i])
+    except ValueError:
+        sys.exit(f"{nome} precisa de um número, e veio {sys.argv[i]!r}")
 
 if __name__ == "__main__":
     limite   = arg("--max-horas", 8.0) * 3600

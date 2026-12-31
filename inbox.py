@@ -126,10 +126,18 @@ def resumo_galeria(e):
         "/".join(y for y in (i.get("grupo") or i.get("ramo"), i.get("categoria")) if y),
         f"{i['segundos']} s" if i.get("segundos") else None) if x)
     if cab: linhas.append(cab)
+    # O índice é um JSON que qualquer indexador pode ter escrito, então um
+    # campo numérico pode chegar como texto. Mostrar o que der e seguir vale
+    # mais que derrubar a listagem inteira por causa de um "12.5s".
+    def medida(chave, molde, escala=1):
+        v = i.get(chave)
+        if not v: return None
+        try: return molde.format(float(v) / escala)
+        except (TypeError, ValueError): return f"{chave}: {v}"
     medidas = " · ".join(x for x in (
         f"{i['largura']}x{i['altura']}" if i.get("largura") else None,
-        f"{float(i['duracao']):.1f} s" if i.get("duracao") else None,
-        f"{i['bytes']/1048576:.1f} MB" if i.get("bytes") else None) if x)
+        medida("duracao", "{:.1f} s"),
+        medida("bytes", "{:.1f} MB", 1048576)) if x)
     if medidas: linhas.append(medidas)
     # o resto como veio. O inbox não sabe o que são esses campos, pela mesma
     # razão que a tela não sabe: eles são de quem montou o índice, não daqui.
