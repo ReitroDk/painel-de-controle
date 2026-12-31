@@ -78,6 +78,10 @@ python3 esperar_inbox.py               # bloqueia até a fila mexer
 `processar` registrar os arquivos tocados é o que deixa comparar, depois, o que
 foi pedido com o que foi feito.
 
+> **Para o agente:** [`AGENTS.md`](AGENTS.md) é o manual do outro lado, escrito
+> para ser lido por uma IA. Entregue o repositório ao seu agente e peça para ele
+> ler esse arquivo — ele sai sabendo operar o Painel sem você explicar nada.
+
 ---
 
 ## Como roda
@@ -231,13 +235,20 @@ backup a cada gravação.
 
 ## Créditos
 
-O código deste repositório foi escrito pelo **Claude** (Anthropic), em várias
-sessões de trabalho, conduzidas por [@ReitroDk](https://github.com/ReitroDk) —
-que desenhou a ferramenta, decidiu o que ela devia e o que não devia fazer, usou
-todo dia e achou boa parte dos bugs que estão consertados aqui.
+**Este programa foi escrito inteiramente pelo Claude** (Anthropic), ao longo de
+muitas sessões de trabalho — não uma, várias, cada uma retomando o que a
+anterior deixou. Nenhuma linha de código aqui foi escrita à mão por uma pessoa.
 
-Os comentários do código registram essas decisões de propósito: o que um
-programa faz dá para ler no programa, mas *por que* ele faz assim, não.
+[@ReitroDk](https://github.com/ReitroDk) dirigiu: pediu as funcionalidades,
+revisou, usou a ferramenta todo dia num projeto de verdade e achou boa parte dos
+bugs que estão consertados aqui — inclusive um botão que nunca tinha funcionado
+desde o dia em que foi escrito.
+
+Os comentários do código registram as decisões de propósito, e é por isso que
+são tantos: o que um programa faz dá para ler no programa, mas *por que* ele faz
+assim, não. Eles são o que permite a próxima sessão continuar de onde a anterior
+parou, em vez de refazer o raciocínio do zero — e é também o que torna este
+repositório legível para quem chegar agora.
 
 ## Licença
 
