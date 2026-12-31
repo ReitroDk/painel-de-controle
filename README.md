@@ -229,6 +229,16 @@ backup a cada gravação.
 - O id de um item da galeria vem do caminho do arquivo: mover o arquivo
   desprende as avaliações dele.
 
+## Créditos
+
+O código deste repositório foi escrito pelo **Claude** (Anthropic), em várias
+sessões de trabalho, conduzidas por [@ReitroDk](https://github.com/ReitroDk) —
+que desenhou a ferramenta, decidiu o que ela devia e o que não devia fazer, usou
+todo dia e achou boa parte dos bugs que estão consertados aqui.
+
+Os comentários do código registram essas decisões de propósito: o que um
+programa faz dá para ler no programa, mas *por que* ele faz assim, não.
+
 ## Licença
 
 MIT — veja [LICENSE](LICENSE).
