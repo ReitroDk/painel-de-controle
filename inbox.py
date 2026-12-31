@@ -58,8 +58,8 @@ def nao_lidas(e):
 
     Sem isto dá para responder uma thread sem ter lido tudo: a fila é por
     thread, não por mensagem, então a resposta do Claude tira a thread da fila
-    mesmo que uma mensagem no meio nunca tenha sido lida. Aconteceu de verdade
-    em 24/09 — a mensagem 18 desta thread foi respondida sem ser lida."""
+    mesmo que uma mensagem no meio nunca tenha sido lida. Não é hipótese:
+    aconteceu, e a mensagem perdida só apareceu semanas depois."""
     return [m for m in (e.get("mensagens") or [])
             if m.get("autor") == DONO and m.get("estado_envio") == "enviado"
             and not m.get("lida_por_claude")]
@@ -116,18 +116,29 @@ def resumo_galeria(e):
     if e.get("nota") is not None: linhas.append(f"nota {e['nota']}")
     if e.get("veredito"):         linhas.append(f"veredito: {e['veredito']}")
     if e.get("texto"):            linhas.append(e["texto"])
-    if i:
-        p = i.get("params") or {}
-        linhas.append(f"arquivo: {i['caminho_real']}")
-        linhas.append(f"modelo: {i['modelo']} · {i['tipo']} · {i.get('ramo')}/{i.get('categoria')}"
-                      + (f" · {i['segundos']} s" if i.get("segundos") else ""))
-        if p.get("largura"):
-            linhas.append(f"{p['largura']}x{p['altura']} · {p.get('passos')} passos · CFG {p.get('cfg')}"
-                          f" · {p.get('sampler')} · seed {p.get('seed')}")
-        for f in (i.get("arquivos_modelo") or [])[:3]:
-            linhas.append(f"  modelo no disco: {f['caminho']} ({f['gb']} GB, {f['quantizacao']})")
-    else:
+    if not i:
         linhas.append("(não achei este item no índice da galeria — rode indexar_galeria.py)")
+        return linhas
+    linhas.append(f"arquivo: {i.get('caminho_real') or i.get('arquivo')}")
+    # `modelo` e `ramo` são os nomes antigos de `colecao` e `grupo`
+    cab = " · ".join(x for x in (
+        i.get("colecao") or i.get("modelo"), i.get("tipo"),
+        "/".join(y for y in (i.get("grupo") or i.get("ramo"), i.get("categoria")) if y),
+        f"{i['segundos']} s" if i.get("segundos") else None) if x)
+    if cab: linhas.append(cab)
+    medidas = " · ".join(x for x in (
+        f"{i['largura']}x{i['altura']}" if i.get("largura") else None,
+        f"{float(i['duracao']):.1f} s" if i.get("duracao") else None,
+        f"{i['bytes']/1048576:.1f} MB" if i.get("bytes") else None) if x)
+    if medidas: linhas.append(medidas)
+    # o resto como veio. O inbox não sabe o que são esses campos, pela mesma
+    # razão que a tela não sabe: eles são de quem montou o índice, não daqui.
+    for k, v in (i.get("params") or {}).items():
+        if v is None or v == "" or v == [] or v == {}: continue
+        if isinstance(v, bool):   v = "sim" if v else "não"
+        elif isinstance(v, list): v = ", ".join(str(x) for x in v)
+        elif isinstance(v, dict): v = json.dumps(v, ensure_ascii=False)
+        linhas.append(f"  {str(k).replace('_', ' ')}: {v}")
     return linhas
 
 def galeria(d, so_enviadas=True):

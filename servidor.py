@@ -96,8 +96,8 @@ VEREDITOS = {None, "", "manter", "remover", "revisar_depois", "destaque"}
 PRIORIDADES = {"baixa", "media", "alta"}
 
 # ---------------------------------------------------------------- revisão avulsa
-# Uma "avulsa" é uma thread estilo e-mail: não nasce presa a documento, seção,
-# imagem ou modelo. Reaproveita o evento — mesma fila, mesmo histórico, mesma
+# Uma "avulsa" é uma thread estilo e-mail: não nasce presa a documento, seção
+# nem item da galeria. Reaproveita o evento — mesma fila, mesmo histórico, mesma
 # prioridade e grupo — só troca o corpo único por uma lista de mensagens.
 # De quem é a vez NÃO fica gravado: sai do estado + da última mensagem enviada,
 # porque campo derivado que se grava é campo que um dia diverge.
@@ -282,8 +282,8 @@ class Painel(BaseHTTPRequestHandler):
         self.wfile.write(corpo)
 
     def arquivo(self, caminho, raiz, cache=False):
-        # FALHA CORRIGIDA EM 09/10 (revisão B0), e vale explicar porque o código
-        # antigo PARECIA certo: ele fazia realpath nos dois lados — o que já barra
+        # FALHA JÁ CORRIGIDA, e vale explicar porque o código antigo
+        # PARECIA certo: ele fazia realpath nos dois lados — o que já barra
         # link simbólico e `..` que sai da árvore — e então comparava com
         # `startswith`. O problema é que prefixo de STRING não é fronteira de
         # CAMINHO: ".../output_qualquer/x" começa com a string
@@ -341,7 +341,7 @@ class Painel(BaseHTTPRequestHandler):
         if 0 < n <= LIMITE:
             bruto = self.rfile.read(n)
         else:
-            # CORRIGIDO EM 10/10: antes era `else b""`, o que NAO lia os bytes —
+            # JÁ CORRIGIDO: antes era `else b""`, o que NAO lia os bytes —
             # e aí eles ficavam no socket, que é o exato problema que o docstring
             # desta função avisa. Com keep-alive, viram o início da requisição
             # seguinte. Corpo grande demais agora é DESCARTADO em pedaços, com
@@ -800,10 +800,10 @@ class Painel(BaseHTTPRequestHandler):
             if rota == "/api/galeria":
                 return self.arquivo(f"{DADOS}/galeria.json", DADOS)
             if rota == "/api/sensiveis":
-                # lista de itens cuja AMOSTRA mostra conteudo explicito.
-                # ⚠️ NAO confundir com o ramo `uncensored`: o ramo marca o
-                # modelo, esta lista marca a imagem. O dono, na revisão de origem:
-                # "esses 74 n tem nada aparecendo".
+                # os itens que a tela borra por padrão, no modo público.
+                # ⚠️ A marca é POR ITEM, nunca por grupo: o grupo diz de onde o
+                # arquivo veio, não o que ele mostra. Borrar um grupo inteiro
+                # para proteger alguns itens só torna a galeria inútil.
                 try:
                     return self.responder(json.load(open(f"{DADOS}/sensiveis.json",
                                                          encoding="utf-8")))

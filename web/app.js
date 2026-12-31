@@ -102,7 +102,9 @@ async function recarregarEventos(){
   E.grupos = gr.grupos; E.contagemGrupos = gr.contagem || {};
   E.contadores = await api('/api/contadores');
   indexar();
-  $('#selo-revisao').textContent = E.contadores.rascunhos || '';
+  // `|| ''` escondia o selo no zero, e aí não dava para saber se eram zero
+  // rascunhos ou se o contador não tinha carregado. Zero é uma resposta.
+  $('#selo-revisao').textContent = E.contadores.rascunhos ?? 0;
   $('#selo-revisao').title = `${E.contadores.rascunhos} rascunho(s) · ${E.contadores.inbox} na fila do Claude`;
 }
 
@@ -542,7 +544,13 @@ function ficha(i){
     + (vel ? '</div>' : '');
   const irmas = colecaoDe(i) ? E.galeria.itens.filter(x => colecaoDe(x) === colecaoDe(i) && x.id !== i.id) : [];
   const r = revItem(i.id);
-  const painelRev = E.modo !== 'rev' ? (r ? `<div class="aviso-rev-ver">você já avaliou este item — passe para o modo revisão para ver</div>` : '') : `
+  /* No modo visualização a avaliação inteira sumia da ficha, e sem avaliação
+     feita não sobrava nem sinal de que ela existia — quem abria um item pela
+     primeira vez concluía que o Painel não avalia imagem. Agora o modo
+     visualização sempre diz onde está o que ele escondeu. */
+  const painelRev = E.modo !== 'rev' ? `<div class="aviso-rev-ver">${r
+      ? 'você já avaliou este item — passe para o modo revisão (tecla <b>r</b>) para ver e editar'
+      : 'modo visualização: para dar nota, veredito ou observação, passe para o modo revisão (tecla <b>r</b>)'}</div>` : `
     <div class="rev-galeria">
       <div class="rev-cab"><span class="etq tipo-nota_galeria">${esc(CFG.dono_nome)} · avaliação</span>
         ${r ? `<span class="rev-meta">criada ${esc((r.criado_em||'').replace('T',' ').slice(0,16))}</span>` : ''}</div>
@@ -933,7 +941,7 @@ async function acaoJanela(bt){
   const acao = bt.dataset.jn;
   /* clique duplo em "enviar" mandava a mensagem duas vezes: o segundo clique
      pegava o textarea ainda cheio, antes do redesenho, e gravava outro rascunho.
-     Aconteceu de verdade em 24/09. */
+     Não é hipótese: aconteceu. */
   if (['criar-rascunho','criar-enviar','salvar','enviar','criar-escolhidas'].includes(acao)) {
     if (ocupado) return;
     ocupado = true;
@@ -1846,6 +1854,12 @@ async function acaoEvento(bt){
 async function salvarGaleria(campos){
   const i = E.galeria.itens.find(x => x.id === E.itemAberto);
   if (!i) return;
+  /* O que está digitado na observação e ainda NÃO foi salvo. A ficha é
+     redesenhada no fim desta função, e o textarea nasce de novo com o texto
+     GRAVADO — então, sem guardar isto, escrever uma observação e clicar numa
+     nota antes de salvar apagava o que foi escrito, sem aviso. Mesma armadilha
+     que a janela de conversa já tratava. */
+  const digitado = $('#coment-galeria')?.value;
   const r = revItem(i.id);
   if (r) await enviar('PATCH', '/api/evento/' + r.id, campos);
   else   await enviar('POST', '/api/evento', {
@@ -1856,6 +1870,8 @@ async function salvarGaleria(campos){
      selo e a contagem de antes da avaliação que acabou de ser gravada */
   if (E.aba === 'galeria') desenharGaleria(true);
   abrirItem(i.id);
+  const cx = $('#coment-galeria');
+  if (cx && digitado != null && digitado !== cx.value) cx.value = digitado;
 }
 
 
@@ -1936,10 +1952,9 @@ function quemRespondeu(desde){
   }
   return null;
 }
-/* Não avisa do que ele já está vendo chegar. Pedido do dono:
-   "se eu estiver o card do local da resposta aberto + na aba do navegador do
-   painel, escrevendo ou não, não precisa enviar notificação, pq eu estou
-   literal vendo o texto chegar".
+/* Não avisa do que ele já está vendo chegar: com a conversa aberta E a aba do
+   Painel em primeiro plano, escrevendo ou não, o texto aparece na tela sozinho
+   — avisar seria avisar de algo que ele está lendo naquele instante.
 
    A condição é conjunta de propósito. Conversa aberta com a aba ao fundo, ou
    com a janela do navegador atrás de outra, ele NÃO está vendo — e é

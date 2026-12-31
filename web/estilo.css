@@ -273,7 +273,12 @@ tr.ancoravel .bt-ancora{left:-1.75rem;top:.45rem}
 /* navegação entre itens da galeria */
 /* as setas moram DENTRO da área da imagem, não da janela — senão a da direita
    cai por cima da ficha técnica */
-#lupa .visual{position:relative}
+/* O respiro lateral é o que mantém as setas FORA da imagem. Elas são
+   absolutas e presas à borda do .visual, que não é afetada por padding — então
+   o padding empurra só a imagem para dentro, que é exatamente o que se quer.
+   2.6rem de seta + .4rem da borda = 3rem ocupados; 3.6rem deixa uma folga. */
+#lupa .visual{position:relative;padding:0 3.6rem}
+@media (max-width:900px){ #lupa .visual{padding:0 3rem} }
 #lupa .seta{position:absolute;top:50%;transform:translateY(-50%);width:2.6rem;height:4.4rem;
  background:#161a21e0;border:1px solid var(--bd);color:#cfe0ff;font-size:1.6rem;line-height:1;
  cursor:pointer;border-radius:8px;backdrop-filter:blur(3px);padding:0;z-index:2}
