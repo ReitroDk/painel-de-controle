@@ -527,6 +527,44 @@ class Painel(BaseHTTPRequestHandler):
                 os.replace(tmp, caminho)      # troca atomica: nunca meio-arquivo
             return self.responder({"ids": d["ids"]})
 
+        # ----- trechos de documento que o dono tirou da frente. Só esconde na tela:
+        # o .md não muda. A chave é o texto do trecho, como nas âncoras de revisão,
+        # então editar o parágrafo faz ele voltar a aparecer, e isso é de propósito.
+        if u.path == "/api/ocultos":
+            c = self.ler_json() or {}
+            doc, txt = (c.get("doc") or "").strip(), " ".join((c.get("txt") or "").split())[:400]
+            sid, secao = c.get("sid"), bool(c.get("secao"))
+            if not doc or not (txt or (secao and sid)):
+                return self.responder({"erro": "sem doc ou trecho"}, 400)
+            caminho = f"{DADOS}/ocultos.json"
+            with _trava:
+                try:
+                    d = json.load(open(caminho, encoding="utf-8"))
+                except Exception:
+                    d = {"itens": []}
+                if secao:
+                    # a seção inteira: a chave é o id dela. Ocultá-la absorve os trechos
+                    # que já estavam ocultos ali dentro, senão eles continuariam
+                    # escondidos quando a seção voltasse a aparecer.
+                    itens = [x for x in d.get("itens") or [] if not (x.get("doc") == doc and x.get("sid") == sid
+                                                                    and (x.get("secao") or c.get("ocultar")))]
+                    if c.get("ocultar"):
+                        itens.append({"doc": doc, "sid": sid, "secao": True, "txt": "",
+                                      "quando": time.strftime("%Y-%m-%dT%H:%M:%S")})
+                else:
+                    itens = [x for x in d.get("itens") or [] if x.get("secao")
+                             or not (x.get("doc") == doc and x.get("txt") == txt)]
+                    if c.get("ocultar"):
+                        itens.append({"doc": doc, "sid": sid, "txt": txt,
+                                      "quando": time.strftime("%Y-%m-%dT%H:%M:%S")})
+                d["itens"] = itens
+                os.makedirs(DADOS, exist_ok=True)
+                tmp = caminho + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(d, f, indent=1, ensure_ascii=False)
+                os.replace(tmp, caminho)
+            return self.responder({"itens": d["itens"]})
+
         if u.path == "/api/marcar":
             c = self.ler_json() or {}
             alvo, k = c.get("id"), c.get("k")
@@ -840,6 +878,11 @@ class Painel(BaseHTTPRequestHandler):
                                                          encoding="utf-8")))
                 except Exception:
                     return self.responder({"ids": []})
+            if rota == "/api/ocultos":
+                try:
+                    return self.responder(json.load(open(f"{DADOS}/ocultos.json", encoding="utf-8")))
+                except Exception:
+                    return self.responder({"itens": []})
             if rota == "/api/vigia":
                 # o Painel mostra se há um Claude escutando a fila do outro lado
                 try:

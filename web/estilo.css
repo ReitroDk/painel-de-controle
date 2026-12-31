@@ -631,3 +631,21 @@ body.thread-solo .jn-titulo h2{max-width:none}
 }
 .revelar:hover { background: rgba(20,20,24,.95); }
 .mid.velado.revelado .revelar, .velado-ficha.revelado .revelar { display: none; }
+
+/* trechos ocultos: um olho à esquerda do trecho, logo abaixo do "+" da âncora,
+   que aparece ao passar o mouse. O ícone é SVG embutido — ver OLHO_ABERTO no
+   app.js para o porquê de não ser fonte de ícone. */
+.sec-corpo{padding-left:2.5rem}
+.ocultavel{position:relative}
+.ocultavel.oculto{display:none}
+.ocultavel .bt-ocultar{position:absolute;left:-1.6rem;top:.05rem;width:1.2rem;height:1.2rem;padding:0;
+ display:flex;align-items:center;justify-content:center;line-height:1;border-radius:4px;background:#1b2028;
+ border:1px solid var(--bd);color:#6b7280;cursor:pointer;opacity:0;transition:opacity .1s}
+body.modo-rev .ocultavel .bt-ocultar{top:1.4rem}
+li.ocultavel .bt-ocultar{left:-1.5rem}
+table.ocultavel .bt-ocultar,body.modo-rev table.ocultavel .bt-ocultar{top:auto;bottom:.2rem}
+.ocultavel:hover>.bt-ocultar{opacity:1}
+.ocultavel .bt-ocultar:hover{color:#dbe4f5;border-color:var(--ac2)}
+#btocultos{white-space:nowrap;background:#171b22;border:1px solid var(--bd);color:var(--mut);border-radius:7px;padding:.25rem .6rem;cursor:pointer}
+#btocultos:hover{border-color:var(--ac2);color:#dbe4f5}
+#btocultos.ativo{background:#12202a;border-color:var(--ac2);color:#dbe4f5;font-weight:600}

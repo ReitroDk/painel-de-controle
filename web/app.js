@@ -299,6 +299,7 @@ function ferramentas(doc, sid){
                  ['duvida','dúvida'],['marcar','marcar'],['sugestao','sugerir alteração']];
   return `<div class="rev-barra" data-doc="${esc(doc)}" data-sid="${esc(sid)}">
     ${tipos.map(([t,r]) => `<button class="bt-rev" data-novo="${t}">+ ${r}</button>`).join('')}
+    <button class="bt-rev bt-ocultar-sec" data-sid="${esc(sid)}" title="esconder a seção inteira (o arquivo não muda)">ocultar</button>
     <div class="rev-form" hidden></div></div>`;
 }
 
@@ -365,6 +366,7 @@ async function abrirDoc(nome, irPara, manterScroll){
       </section>`; }).join('')
       || '<div class="vazio">nenhuma seção deste documento entra na visão atual</div>'}`;
   if (E.modo === 'rev') prepararBlocos();
+  prepararOcultos();
   prepararRecolhiveis($('#painel-docs'));   // o corte de 3 linhas vale aqui também
   linksExternos($('#painel-docs'));
   desenharLado();
@@ -403,6 +405,102 @@ function prepararBlocos(){
     a.onclick = () => { alvo.scrollIntoView({block:'center'}); alvo.classList.add('piscou');
                         setTimeout(() => alvo.classList.remove('piscou'), 1600); };
   });
+}
+
+/* ---------------------------------------------------------- trechos ocultos
+   O dono tira da frente um trecho que não quer ficar lendo. Só a tela esconde:
+   o .md continua igual. A lista vive no servidor (dados/ocultos.json), nunca no
+   navegador. "ver ocultos" inverte: mostra só o que foi escondido, para trazer
+   de volta. A chave é o texto, então um parágrafo editado volta a aparecer. */
+/* O olho, em dois estados. `currentColor` para seguir a cor do botão, e
+   `stroke-width` fixo para não engrossar quando o botão for redimensionado. */
+const _svg = d => `<svg viewBox="0 0 16 16" width="12" height="12" fill="none"
+  stroke="currentColor" stroke-width="1.3" stroke-linecap="round"
+  stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const OLHO_ABERTO  = _svg('<path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z"/><circle cx="8" cy="8" r="1.8"/>');
+const OLHO_RISCADO = _svg('<path d="M1 8s2.5-4.5 7-4.5S15 8 15 8s-2.5 4.5-7 4.5S1 8 1 8z"/><circle cx="8" cy="8" r="1.8"/><path d="M2.5 13.5 13.5 2.5"/>');
+
+/* a tabela inteira é um trecho só: ocultar linha por linha não serve a ninguém */
+const BLOCOS_OCULTAVEIS = 'p, li, table, blockquote, pre, h3, h4';
+const chaveOculto = (doc, txt) => doc + '\u0000' + txt;
+function textoBloco(b){
+  const c = b.cloneNode(true);
+  c.querySelectorAll('.bt-ancora, .bt-ocultar').forEach(x => x.remove());
+  return normaliza(c.innerText).slice(0, 400);
+}
+function prepararOcultos(){
+  const doc = E.doc.nome, set = new Set((E.ocultos || []).filter(x => !x.secao).map(x => chaveOculto(x.doc, x.txt)));
+  const secs = new Set((E.ocultos || []).filter(x => x.secao && x.doc === doc).map(x => x.sid));
+  const voltou = E.restaurados || new Set();
+  let total = 0;
+  $$('#painel-docs .sec').forEach(sec => {
+    const sid = sec.dataset.sid;
+    if (secs.has(sid) || voltou.has('§' + sid)) {
+      /* seção inteira oculta: some da leitura; em "ver ocultos" aparece inteira,
+         com o botão para trazer de volta no cabeçalho */
+      total++;
+      const oculta = secs.has(sid);
+      sec.hidden = !E.verOcultos;
+      if (E.verOcultos) sec.querySelector('.sec-cab').insertAdjacentHTML('beforeend', oculta
+        ? `<button class="bt-rev bt-ocultar-sec" data-sid="${esc(sid)}" data-mostrar="1">mostrar a seção</button>`
+        : `<span class="mini nota">voltou ao texto</span><button class="bt-rev bt-ocultar-sec" data-sid="${esc(sid)}">ocultar de novo</button>`);
+      return;
+    }
+    let aqui = 0, visiveis = 0;
+    sec.querySelectorAll('.sec-corpo').forEach(corpo => corpo.querySelectorAll(BLOCOS_OCULTAVEIS).forEach(b => {
+      if (b.querySelector(BLOCOS_OCULTAVEIS)) return;
+      const txt = textoBloco(b);
+      if (txt.length < 12) return;
+      const oculto = set.has(chaveOculto(doc, txt)), volta = voltou.has(chaveOculto(doc, txt));
+      if (oculto || volta) { aqui++; total++; }
+      b.classList.add('ocultavel');
+      b.classList.toggle('oculto', E.verOcultos ? !(oculto || volta) : oculto);
+      if (!b.classList.contains('oculto')) visiveis++;
+      const bt = document.createElement('button');
+      bt.className = 'bt-ocultar';
+      bt.dataset.ocultar = oculto ? '0' : '1';
+      bt.dataset.txt = txt; bt.dataset.sid = sec.dataset.sid;
+      /* SVG em vez de fonte de ícone: são DOIS glifos, e a Nerd Font inteira é
+         2,4 MB — num repositório de 500 KB — com 10.396 ícones de vários projetos
+         (Font Awesome, Material, Octicons...) cujas licenças a release não traz.
+         Desenhar o olho aqui evita o peso e o problema de atribuição. */
+      bt.innerHTML = oculto ? OLHO_ABERTO : OLHO_RISCADO;
+      bt.title = oculto ? 'voltar a mostrar este trecho' : 'tirar este trecho da frente (o arquivo não muda)';
+      b.appendChild(bt);
+    }));
+    if (E.verOcultos) sec.hidden = !aqui;
+    else if (aqui) sec.querySelector('.sec-cab').insertAdjacentHTML('beforeend',
+      `<span class="mini nota" title="use “ver ocultos” no topo para ver">${aqui} oculto${aqui > 1 ? 's' : ''}</span>`);
+  });
+  if (E.verOcultos && !total) $('#painel-docs').insertAdjacentHTML('beforeend',
+    '<div class="vazio">nenhum trecho oculto neste documento</div>');
+  pintarBotaoOcultos();
+}
+function pintarBotaoOcultos(){
+  const b = $('#btocultos'); if (!b) return;
+  const n = (E.ocultos || []).length;
+  b.hidden = E.aba !== 'docs';
+  b.classList.toggle('ativo', !!E.verOcultos);
+  b.textContent = E.verOcultos ? 'voltar ao texto' : (n ? `ver ocultos (${n})` : 'ver ocultos');
+}
+async function alternarOculto(bt){
+  const r = await api('/api/ocultos', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({doc: E.doc.nome, sid: bt.dataset.sid, txt: bt.dataset.txt,
+                          ocultar: bt.dataset.ocultar === '1'})});
+  if (r && r.itens) E.ocultos = r.itens;
+  /* em "ver ocultos", o que volta ao texto continua na lista até sair do modo,
+     para não sumir debaixo do mouse sem explicação */
+  if (E.verOcultos && bt.dataset.ocultar === '0') (E.restaurados ||= new Set()).add(chaveOculto(E.doc.nome, bt.dataset.txt));
+  return abrirDoc(E.doc.nome, null, true);
+}
+async function alternarSecao(bt){
+  const ocultar = bt.dataset.mostrar !== '1', sid = bt.dataset.sid;
+  const r = await api('/api/ocultos', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({doc: E.doc.nome, sid, secao: true, ocultar})});
+  if (r && r.itens) E.ocultos = r.itens;
+  E.restaurados ||= new Set();
+  if (E.verOcultos && !ocultar) E.restaurados.add('§' + sid); else E.restaurados.delete('§' + sid);
+  return abrirDoc(E.doc.nome, null, true);
 }
 
 /* ---------------------------------------------------------- formulários */
@@ -1454,6 +1552,7 @@ function mostrarPainel(a){
   $('#painel-galeria').hidden = a !== 'galeria';
   $('#painel-revisao').hidden = a !== 'revisao';
   $$('.aba').forEach(b => b.classList.toggle('ativa', b.dataset.aba === a));
+  pintarBotaoOcultos();
   desenharLado();
 }
 async function trocarAba(a){
@@ -1601,6 +1700,10 @@ document.addEventListener('click', async ev => {
   }
   if (alvo.id === 'btlado') return ladoVisivel(document.body.classList.contains('sem-lado'));
   if (alvo.id === 'btmodo') return trocarModo();
+  if (alvo.id === 'btocultos') { E.verOcultos = !E.verOcultos; E.restaurados = new Set();
+                                 return abrirDoc(E.doc.nome, null, true); }
+  if (alvo.classList.contains('bt-ocultar')) return alternarOculto(alvo);
+  if (alvo.classList.contains('bt-ocultar-sec')) return alternarSecao(alvo);
   if (alvo.id === 'bt-sensivel') {
     const id = alvo.dataset.id, marcar = !E.sensiveis.includes(id);
     const r = await api('/api/sensiveis', {method:'POST',
@@ -2060,6 +2163,7 @@ async function vigiar(){
   E.modo = lembra('painel_modo','ver'); aplicarModo();
   Object.assign(CFG, await api('/api/config'));   // antes de qualquer desenho
   E.indice = await api('/api/indice');
+  E.ocultos = (await api('/api/ocultos'))?.itens || [];
   E.versao = E.indice.versao;
   await recarregarEventos();
   desenharLado();
