@@ -282,21 +282,32 @@ def listar(d):
     print(f"{len(f)} na fila do Claude\n")
     for e in f:
         if e.get("tipo") == "avulsa":
-            env = [m for m in e.get("mensagens", []) if m.get("estado_envio") == "enviado"]
-            print(f"  {e['id']:26s} {'avulsa':16s} [AVULSA] {e.get('assunto')}")
-            pend = nao_lidas(e)
-            marc = R.marcadas(e)
-            print(f"     thread {e.get('thread_id')}  ·  {len(env)} mensagem(ns)  ·  aguardando Claude"
+            rotulo = f"[AVULSA] {e.get('assunto')}"
+            marcas = ""
+        else:
+            rotulo = e.get("documento") or ("galeria/" + (e.get("alvo_galeria") or {}).get("nome", "?"))
+            marcas = " ".join(x for x in (
+                "CONFERIR" if e.get("precisa_conferencia") else "",
+                "CONFLITO" if e.get("conflito") else "",
+                f"grupo:{e['grupo']}" if e.get("grupo") else "") if x)
+        print(f"  {e['id']:26s} {e['tipo']:16s} {rotulo}")
+
+        # Uma revisão comum também vira conversa, quando o dono responde depois da
+        # primeira resposta. O resumo de mensagens valia SÓ para a avulsa, então a
+        # fila mostrava a nota original — de meses atrás — e nenhum sinal de que
+        # havia mensagem nova, nem de quantas estavam sem ler. Dava para responder
+        # sem nunca ver o que ele tinha acabado de dizer.
+        if e.get("mensagens"):
+            env = [m for m in e["mensagens"] if m.get("estado_envio") == "enviado"]
+            pend, marc = nao_lidas(e), R.marcadas(e)
+            print(f"     {'thread ' + e['thread_id'] if e.get('thread_id') else 'conversa'}"
+                  f"  ·  {len(env)} mensagem(ns)  ·  aguardando Claude"
                   + (f"  ·  {len(pend)} NÃO LIDA(S)" if pend else "")
-                  + (f"  ·  ★ {len(marc)} MARCADA(S)" if marc else ""))
+                  + (f"  ·  ★ {len(marc)} MARCADA(S)" if marc else "")
+                  + (f"  ·  {marcas}" if marcas else ""))
             print(f"     {textwrap.shorten(env[-1]['texto'] if env else '', 110)}\n")
             continue
-        alvo = e.get("documento") or ("galeria/" + (e.get("alvo_galeria") or {}).get("nome", "?"))
-        marcas = " ".join(x for x in (
-            "CONFERIR" if e.get("precisa_conferencia") else "",
-            "CONFLITO" if e.get("conflito") else "",
-            f"grupo:{e['grupo']}" if e.get("grupo") else "") if x)
-        print(f"  {e['id']:26s} {e['tipo']:16s} {alvo}")
+
         print(f"     enviada {e.get('enviado_em','?')}  {marcas}")
         print(f"     {textwrap.shorten(e.get('texto') or '', 110)}\n")
 
@@ -317,16 +328,23 @@ def processar(d, ident, resposta, arquivos):
         print("esta revisão ainda é rascunho do dono — não processo"); return
     if exigir_leitura(e, "processar"): return
     agora = time.strftime("%Y-%m-%dT%H:%M:%S")
-    if e.get("tipo") == "avulsa":
+    if e.get("tipo") == "avulsa" or e.get("mensagens"):
         # numa thread, encerrar também é falar: a última palavra entra como mensagem,
         # senão o dono abriria a conversa e veria só um carimbo de "processada".
+        # Vale também para a revisão que já virou conversa (o dono respondeu depois
+        # da primeira resposta): gravar em `resposta_claude` SOBRESCREVIA a resposta
+        # anterior, e o fio a mostrava antes da pergunta que ela respondia.
         env = [m for m in e.get("mensagens", []) if m.get("estado_envio") == "enviado"]
         e.setdefault("mensagens", []).append(
             {"n": len(e["mensagens"]) + 1, "autor": "claude", "texto": resposta,
              "criado_em": agora, "enviado_em": agora, "estado_envio": "enviado",
              "responde_a": env[-1]["n"] if env else None, "encerra": True})
+    else:
+        # a primeira resposta a uma revisão ainda sem conversa. A hora vai num campo
+        # próprio porque reabrir limpa `processado_em`, e o fio ficava sem data.
+        e.update(resposta_claude=resposta, resposta_claude_em=agora)
     e.update(estado="processado", processado_em=agora, processado_por="claude",
-             resposta_claude=resposta, arquivos_afetados=list(arquivos))
+             arquivos_afetados=list(arquivos))
     e.setdefault("historico", []).append({"quando": agora, "acao": "encerrada por Claude",
                                           "detalhe": resposta[:200]})
     gravar(d)

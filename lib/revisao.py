@@ -39,8 +39,9 @@ def conversa(ev):
         fio.append(_msg(DONO, abertura(ev), ev.get("criado_em"), ev.get("enviado_em"),
                         ev.get("estado_envio") or "rascunho", "revisao"))
         if ev.get("resposta_claude"):
-            fio.append(_msg(AGENTE, ev["resposta_claude"], ev.get("processado_em"),
-                            ev.get("processado_em"), "enviado", "resposta_claude"))
+            quando = ev.get("resposta_claude_em") or ev.get("processado_em")
+            fio.append(_msg(AGENTE, ev["resposta_claude"], quando, quando,
+                            "enviado", "resposta_claude"))
         if ev.get("motivo_descarte"):
             fio.append(_msg(AGENTE, "descartada: " + ev["motivo_descarte"],
                             ev.get("processado_em"), ev.get("processado_em"),
