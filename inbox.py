@@ -42,10 +42,20 @@ def pri(e):
     de antes podem ter `prioridade_<dono>`, que não foi migrado: lê-se os dois."""
     return e.get("prioridade") or e.get(f"prioridade_{DONO}") or "media"
 
-def ler():  return json.load(open(P))
+def ler():
+    """Arquivo ausente é o estado NORMAL de uma instalação nova: o dono ainda não
+    escreveu nada. O servidor já devolvia a estrutura vazia nesse caso; aqui
+    estourava FileNotFoundError, e o lado-agente ficava inutilizável até alguém
+    abrir o Painel e criar a primeira revisão."""
+    try:
+        return json.load(open(P))
+    except FileNotFoundError:
+        return {"versao": 3, "eventos": []}
+
 def gravar(d):
     os.makedirs(BACKUPS, exist_ok=True)
-    shutil.copy2(P, f"{BACKUPS}/anotacoes-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    if os.path.exists(P):     # não há o que salvar antes da primeira gravação
+        shutil.copy2(P, f"{BACKUPS}/anotacoes-{time.strftime('%Y%m%d-%H%M%S')}.json")
     d["atualizado"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     # .tmp de nome ÚNICO: este arquivo e o do servidor se chamavam igual, e um
     # renomeava o que o outro ainda estava escrevendo
