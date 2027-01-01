@@ -26,7 +26,7 @@ O Markdown da thread é gerado na hora, a partir do JSON. Ele não é gravado em
 lugar nenhum de propósito: o JSON é a única fonte editável, e um .md paralelo
 viraria uma segunda verdade divergindo da primeira.
 """
-import json, sys, os, time, shutil, textwrap
+import json, sys, os, time, shutil, textwrap, fcntl, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 import revisao as R
 from config import DADOS as _DADOS, DONO, DONO_NOME, AGENTE
@@ -46,8 +46,10 @@ def gravar(d):
     os.makedirs(BACKUPS, exist_ok=True)
     shutil.copy2(P, f"{BACKUPS}/anotacoes-{time.strftime('%Y%m%d-%H%M%S')}.json")
     d["atualizado"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-    tmp = P + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    # .tmp de nome ÚNICO: este arquivo e o do servidor se chamavam igual, e um
+    # renomeava o que o outro ainda estava escrevendo
+    fd, tmp = tempfile.mkstemp(dir=_DADOS, prefix=".anotacoes-", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
         json.dump(d, fh, ensure_ascii=False, indent=1); fh.flush(); os.fsync(fh.fileno())
     os.replace(tmp, P)
 
@@ -361,6 +363,13 @@ def descartar(d, ident, motivo):
     print(f"{e['id']} descartada")
 
 if __name__ == "__main__":
+    # A MESMA trava de arquivo do servidor (servidor.py, _TravaDados). Tomada
+    # antes do ler() e segura até o processo sair: ler-alterar-gravar tem de ser
+    # uma coisa só, ou a gravação do Painel no meio do caminho é apagada por
+    # esta, e a desta pela do Painel. Os comandos daqui são curtos.
+    os.makedirs(_DADOS, exist_ok=True)
+    _trava_fh = open(os.path.join(_DADOS, ".anotacoes.trava"), "w")
+    fcntl.flock(_trava_fh, fcntl.LOCK_EX)
     d = ler()
     _todos = d["eventos"]          # para resolver referências de contexto
     cmd = sys.argv[1] if len(sys.argv) > 1 else "listar"

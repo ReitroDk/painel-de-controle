@@ -14,7 +14,7 @@ endereço de escuta.
 Uso:  python3 servidor.py [porta]
       abre em http://127.0.0.1:8765
 """
-import os, re, sys, json, time, mimetypes, threading, hashlib, urllib.parse
+import os, re, sys, json, time, mimetypes, threading, hashlib, urllib.parse, fcntl, tempfile
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 # As bibliotecas do Painel moram ao lado dele, não numa pasta do projeto que ele
@@ -31,7 +31,37 @@ import markdown
 
 PORTA = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
 
-_trava = threading.Lock()
+class _TravaDados:
+    """A trava dos dados do Painel: a de thread MAIS uma de arquivo.
+
+    A de thread sozinha não bastava. O inbox.py é outro PROCESSO e lê-altera-grava
+    o mesmo anotacoes.json; um lock de thread não o enxerga. O resultado visível
+    foi um `FileNotFoundError: anotacoes.json.tmp` no inbox, quando o servidor
+    renomeou o .tmp primeiro. O invisível é pior: uma gravação no meio da outra
+    some inteira, sem erro. `flock` é o que os dois processos compartilham.
+
+    Não é reentrante: nenhum `with _trava:` daqui aninha outro, e aninhar
+    travaria o processo contra si mesmo."""
+    def __init__(self):
+        self._t = threading.Lock()
+        self._fh = None
+    def __enter__(self):
+        self._t.acquire()
+        try:
+            os.makedirs(DADOS, exist_ok=True)
+            self._fh = open(f"{DADOS}/.anotacoes.trava", "w")
+            fcntl.flock(self._fh, fcntl.LOCK_EX)
+        except Exception:
+            self._t.release(); raise
+        return self
+    def __exit__(self, *a):
+        try:
+            if self._fh:
+                fcntl.flock(self._fh, fcntl.LOCK_UN); self._fh.close(); self._fh = None
+        finally:
+            self._t.release()
+
+_trava = _TravaDados()
 BACKUPS = f"{DADOS}/backups"
 
 def gravar_anotacoes(d):
@@ -39,15 +69,22 @@ def gravar_anotacoes(d):
     o único dado do Painel que não dá para regerar a partir de outra coisa."""
     os.makedirs(BACKUPS, exist_ok=True)
     alvo = f"{DADOS}/anotacoes.json"
-    if os.path.exists(alvo):
+    antigos = sorted(os.listdir(BACKUPS))
+    # No máximo um backup por minuto. O rascunho grava sozinho a cada pausa na
+    # digitação, e sem este freio os 40 backups passariam a cobrir uns poucos
+    # minutos — justo quando servem para voltar horas atrás.
+    recente = antigos and time.time() - os.path.getmtime(f"{BACKUPS}/{antigos[-1]}") < 60
+    if os.path.exists(alvo) and not recente:
         carimbo = time.strftime("%Y%m%d-%H%M%S")
         import shutil; shutil.copy2(alvo, f"{BACKUPS}/anotacoes-{carimbo}.json")
         antigos = sorted(os.listdir(BACKUPS))
         for velho in antigos[:-40]: os.remove(f"{BACKUPS}/{velho}")
     d.pop("grupos", None)   # herança: grupo agora é derivado dos eventos
     d["atualizado"] = time.strftime("%Y-%m-%dT%H:%M:%S")
-    tmp = alvo + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    # .tmp de nome ÚNICO: os dois processos usavam "anotacoes.json.tmp", e um
+    # renomeava o arquivo que o outro ainda estava escrevendo
+    fd, tmp = tempfile.mkstemp(dir=DADOS, prefix=".anotacoes-", suffix=".tmp")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
         json.dump(d, fh, ensure_ascii=False, indent=1)
         fh.flush(); os.fsync(fh.fileno())
     os.replace(tmp, alvo)
