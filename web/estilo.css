@@ -649,3 +649,31 @@ table.ocultavel .bt-ocultar,body.modo-rev table.ocultavel .bt-ocultar{top:auto;b
 #btocultos{white-space:nowrap;background:#171b22;border:1px solid var(--bd);color:var(--mut);border-radius:7px;padding:.25rem .6rem;cursor:pointer}
 #btocultos:hover{border-color:var(--ac2);color:#dbe4f5}
 #btocultos.ativo{background:#12202a;border-color:var(--ac2);color:#dbe4f5;font-weight:600}
+
+/* ---------- tarefas: uma linha por tarefa, a explicação abre no ▸ */
+#painel-tarefas{max-width:920px}
+.tf-grupo{margin-bottom:1.4rem}
+.tf-grupo h2{font-size:1rem;margin:.2rem 0 .5rem;display:inline-flex;align-items:center;gap:.45rem}
+details.tf-grupo>summary{cursor:pointer;list-style:none;color:var(--mut)}
+details.tf-grupo>summary::-webkit-details-marker{display:none}
+.tf-n{font-size:.7rem;color:var(--mut);border:1px solid var(--bd2);border-radius:9px;padding:0 .4rem}
+.tf-lista{display:flex;flex-direction:column;gap:.3rem}
+.tf{background:var(--card);border:1px solid var(--bd);border-radius:8px}
+.tf>summary{display:flex;align-items:center;gap:.5rem;padding:.45rem .7rem;cursor:pointer;list-style:none}
+.tf>summary::-webkit-details-marker{display:none}
+.tf>summary:hover{background:#1b2029}
+.tf-seta{color:var(--mut);font-size:.75rem;transition:transform .12s;flex-shrink:0}
+.tf[open] .tf-seta{transform:rotate(90deg)}
+.tf-tit{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tf[open] .tf-tit{white-space:normal}
+.tf-quem{font-size:.66rem;border-radius:5px;padding:.08rem .4rem;flex-shrink:0}
+.tf-quem.dono{background:#3a2a12;color:#f5c26b}
+.tf-quem.claude{background:#1b2c47;color:#8fb6f5}
+.tf-link{background:transparent;border:1px solid var(--bd2);color:var(--ac);border-radius:5px;
+ font-size:.68rem;padding:.08rem .4rem;cursor:pointer;flex-shrink:0}
+.tf-link:hover{background:#20283a;border-color:var(--ac2)}
+.tf-exp{padding:.2rem 1rem .6rem 2.1rem;border-top:1px solid var(--bd);color:var(--tx);font-size:.9rem}
+@media (max-width:640px){
+ .tf>summary{flex-wrap:wrap}
+ .tf-tit{flex-basis:100%;order:3;white-space:normal}
+}

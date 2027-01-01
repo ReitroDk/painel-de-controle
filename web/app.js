@@ -1633,6 +1633,7 @@ function mostrarPainel(a){
   $('#painel-docs').hidden    = a !== 'docs';
   $('#painel-galeria').hidden = a !== 'galeria';
   $('#painel-revisao').hidden = a !== 'revisao';
+  $('#painel-tarefas').hidden = a !== 'tarefas';
   $$('.aba').forEach(b => b.classList.toggle('ativa', b.dataset.aba === a));
   pintarBotaoOcultos();
   desenharLado();
@@ -1645,8 +1646,71 @@ async function trocarAba(a){
     desenharGaleria();
   }
   if (a === 'revisao') { await recarregarEventos(); desenharRevisao(); }
+  if (a === 'tarefas') await desenharTarefas();
   if (a === 'docs')    { if (E.doc) abrirDoc(E.doc.nome); else abrirDoc(E.indice.documentos[0].nome); }
 }
+
+/* ---------------------------------------------------------- tarefas */
+/* A aba só LÊ o TAREFAS.md (como qualquer documento, por /api/doc): cada ### é uma
+   tarefa de uma linha, o "acao" do comentário diz de quem é a vez, "link" aponta
+   para ARQUIVO.md#secao (vários separados por vírgula), e o texto da seção é a
+   explicação que abre no botão. Os ## agrupam; o grupo "Feitas" vem fechado.
+   O servidor continua sem escrever em .md: aqui também só se lê. */
+const TAREFAS_MD = 'TAREFAS.md';
+async function desenharTarefas(){
+  const alvo = $('#painel-tarefas');
+  if (!E.indice.documentos.some(d => d.nome === TAREFAS_MD)) {
+    alvo.innerHTML = `<div class="vazio">Ainda não há ${TAREFAS_MD} na pasta de documentos.</div>`;
+    return;
+  }
+  const d = await api('/api/doc/' + encodeURIComponent(TAREFAS_MD));
+  const grupos = [];
+  d.secoes.forEach(s => {
+    if (s.nivel === 2) grupos.push({sec: s, tarefas: []});
+    else if (grupos.length) grupos.at(-1).tarefas.push(s);
+  });
+  const quem = a => ehDono(a) ? `<span class="tf-quem dono">${esc(CFG.dono_nome)}</span>`
+                  : ehAgente(a) ? '<span class="tf-quem claude">Claude</span>' : '';
+  const links = l => (l || '').split(',').map(x => x.trim()).filter(Boolean).map(x => {
+    const [doc, sec] = x.split('#');
+    return `<button class="tf-link" data-ir-doc="${esc(doc)}" data-ir-sec="${esc(sec || '')}"
+              title="abrir ${esc(x)}">${esc(doc.replace(/\.md$/, ''))}</button>`;
+  }).join('');
+  const linha = s => `
+    <details class="tf">
+      <summary><span class="tf-seta">▸</span>${quem(s.meta.acao)}
+        <span class="tf-tit">${esc(s.titulo)}</span>${links(s.meta.link)}</summary>
+      <div class="tf-exp md">${s.html || '<p class="vazio">sem explicação</p>'}</div>
+    </details>`;
+  const abertas = grupos.filter(g => !/^feitas?$/i.test(g.sec.titulo))
+                        .reduce((n, g) => n + g.tarefas.length, 0);
+  $('#selo-tarefas').textContent = abertas || '';
+  alvo.innerHTML = `
+    <div class="cab-doc">
+      <h1>${esc(d.meta.titulo || 'Tarefas')}</h1>
+      <div class="cam">uma linha por tarefa · ▸ abre a explicação · o botão ao lado leva ao documento ·
+        <button class="tf-link" data-ir-doc="${TAREFAS_MD}" data-ir-sec="">ver o ${TAREFAS_MD}</button></div>
+    </div>
+    ${grupos.map(g => {
+      const feitas = /^feitas?$/i.test(g.sec.titulo);
+      const corpo = `<div class="tf-lista">${g.tarefas.map(linha).join('') ||
+                       '<div class="vazio">nada aqui</div>'}</div>`;
+      return feitas
+        ? `<details class="tf-grupo"><summary><h2>${esc(g.sec.titulo)} <span class="tf-n">${g.tarefas.length}</span></h2></summary>${corpo}</details>`
+        : `<div class="tf-grupo"><h2>${esc(g.sec.titulo)} <span class="tf-n">${g.tarefas.length}</span></h2>${corpo}</div>`;
+    }).join('')}`;
+}
+
+/* o link fica dentro do <summary>: sem o preventDefault, clicar nele também
+   abriria e fecharia a explicação */
+$('#painel-tarefas').addEventListener('click', async ev => {
+  const b = ev.target.closest('.tf-link'); if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  /* mostrarPainel, não trocarAba: trocarAba('docs') abre outro documento sem
+     esperar, e ele chegava depois deste */
+  mostrarPainel('docs');
+  await abrirDoc(b.dataset.irDoc, b.dataset.irSec || null);
+});
 
 /* ---------------------------------------------------------- sumário lateral */
 function ladoVisivel(mostrar){
@@ -2135,6 +2199,7 @@ async function atualizarVista(){
   if (E.aba === 'revisao')      desenharRevisao();
   else if (E.aba === 'docs' && E.doc) { await abrirDoc(E.doc.nome, null, true); restaurarLeitura(ancora); return; }
   else if (E.aba === 'galeria') desenharGaleria(true);
+  else if (E.aba === 'tarefas') await desenharTarefas();
   restaurarLeitura(ancora);
 }
 

@@ -17,6 +17,7 @@ atômica, porque os dois escrevem no mesmo arquivo.
   python3 inbox.py threads [--todas]    as conversas abertas e de quem é a vez
   python3 inbox.py thread <id>          a conversa inteira, em Markdown
   python3 inbox.py responder <id> "texto"   responde SEM encerrar o assunto
+  python3 inbox.py nova "assunto" "texto" [grupo]   abre uma conversa nova, do agente para o dono
 
 `thread` e `responder` valem para QUALQUER revisão, não só a avulsa: o texto
 original do dono e a `resposta_claude` antiga entram no fio como as primeiras
@@ -278,6 +279,41 @@ def responder(d, ident, texto):
     gravar(d)
     print(f"{e.get('thread_id') or e['id']} respondida — continua aberta, aguardando o dono")
 
+def nova(d, assunto, texto, grupo=None):
+    """Uma avulsa que nasce do AGENTE, para quando o dono pede "me manda isso por
+    escrito para a gente discutir". Até aqui só ele abria conversa; o agente só
+    respondia. A forma é a mesma que o servidor cria em /api/thread, com a
+    primeira mensagem já enviada e de autoria do agente — então a vez, que é
+    derivada da última mensagem enviada, já nasce com o dono."""
+    import hashlib
+    agora = time.strftime("%Y-%m-%dT%H:%M:%S")
+    n = 0
+    for e in d["eventos"]:
+        t = e.get("thread_id") or ""
+        if t.startswith("avulsa-"):
+            try: n = max(n, int(t.split("-")[1]))
+            except ValueError: pass
+    ev = {"id": "ev-" + time.strftime("%Y%m%d-%H%M%S") + "-" + hashlib.sha1(str(time.time_ns()).encode()).hexdigest()[:4],
+          "tipo": "avulsa", "alvo_tipo": "avulso", "thread_id": f"avulsa-{n + 1:05d}",
+          "assunto": assunto, "contexto": None, "origem": "inbox", "autor": AGENTE,
+          "documento": None, "section_id": None, "alvo_galeria": None,
+          "criado_em": agora, "atualizado_em": agora,
+          "estado": "novo", "estado_envio": "enviado", "enviado_em": agora,
+          "prioridade": "media", "grupo": grupo or None,
+          "texto": None, "texto_sugerido": None, "nota": None, "veredito": None,
+          "conteudo_base": None, "hash_base": None,
+          "ancora_texto": None, "ancora_hash": None, "ancora_origem": None,
+          "precisa_conferencia": False, "versoes": [],
+          "processado_em": None, "processado_por": None, "resposta_claude": None,
+          "arquivos_afetados": [], "motivo_descarte": None, "observacao_claude": None,
+          "mensagens": [{"n": 1, "autor": AGENTE, "texto": texto, "criado_em": agora, "enviado_em": agora,
+                         "estado_envio": "enviado", "responde_a": None}],
+          "historico": [{"quando": agora, "acao": "criada", "detalhe": f"avulsa do agente: {assunto}"},
+                        {"quando": agora, "acao": "aguardando o dono"}]}
+    d["eventos"].append(ev)
+    gravar(d)
+    print(f"{ev['thread_id']} ({ev['id']}) aberta — aguardando o dono")
+
 def listar(d):
     f = fila(d)
     if not f: print("fila vazia — nada enviado esperando"); return
@@ -382,4 +418,5 @@ if __name__ == "__main__":
     elif cmd == "threads":      threads(d, so_abertas=("--todas" not in sys.argv))
     elif cmd == "thread":       ver_thread(d, sys.argv[2])
     elif cmd == "responder":    responder(d, sys.argv[2], sys.argv[3])
+    elif cmd == "nova":         nova(d, sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else None)
     else: print(__doc__)
