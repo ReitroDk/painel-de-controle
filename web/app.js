@@ -922,7 +922,12 @@ async function atualizarJanela(){
   const ta2 = $('#jn-resposta');
   if (ta2 && rascunho !== null) {
     ta2.value = rascunho;
-    if (foco) { ta2.focus(); ta2.setSelectionRange(cursor, cursor); }
+    /* `preventScroll` não é detalhe: a caixa de resposta fica no FIM da
+       conversa, e focar um elemento rola até ele. O `desenharJanela` acima
+       acabou de restaurar a posição de leitura, e um focus() comum a desfazia
+       na hora — quem estava lendo lá em cima, enquanto tinha texto escrito na
+       caixa, era arrancado para o fim a cada volta do laço de 5 s. */
+    if (foco) { ta2.focus({preventScroll: true}); ta2.setSelectionRange(cursor, cursor); }
   }
   const depois = (E.thread.conversa || []).length;
   if (depois > antes) {
@@ -1856,7 +1861,9 @@ document.addEventListener('input', e => {
     const foco = document.activeElement === e.target;
     const pos = e.target.selectionStart;
     desenharRevisao();
-    if (foco) { const n = $('#busca-rev'); n.focus(); n.setSelectionRange(pos, pos); }
+    // mesmo motivo do `preventScroll` em atualizarJanela: o redesenho não pode
+    // mover a página por causa de quem recupera o foco
+    if (foco) { const n = $('#busca-rev'); n.focus({preventScroll: true}); n.setSelectionRange(pos, pos); }
   }, 200);
 });
 $('#busca').addEventListener('input', e => { clearTimeout(tBusca); tBusca = setTimeout(() => buscar(e.target.value), 220); });
