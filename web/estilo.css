@@ -275,7 +275,7 @@ body.modo-rev .sec-corpo table{width:calc(100% + 0.2rem)}
 td .bt-ancora,li .bt-ancora{left:-1.5rem}
 tr.ancoravel .bt-ancora{left:-1.75rem;top:.45rem}
 .ancoravel.realce{background:#1b2536;outline:1px solid var(--ac2)}
-.ancoravel.piscou{animation:pisca 1.5s ease-out}
+.ancoravel.piscou,.sec.piscou{animation:pisca 1.5s ease-out}
 @keyframes pisca{0%{background:#2a3350}100%{background:transparent}}
 .tipo-lin{display:flex;gap:.25rem;align-items:center;font-size:.72rem;color:#8a93a2;margin:.4rem 0}
 

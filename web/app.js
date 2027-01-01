@@ -336,11 +336,30 @@ function selosSecao(s){
 }
 const pendentesSecao = (doc, sid) => evsSecao(doc, sid).filter(x => x.estado === 'novo');
 
+/* Chegar na seção pedida exige mais que um scrollIntoView, e cada item abaixo
+   foi um motivo real de o documento abrir no topo:
+   - a seção pode estar FORA da visão atual, e aí nem existe na página (por isso
+     abrirDoc passa a desenhá-la sempre, logo abaixo);
+   - pode estar oculta pelo dono, e `hidden` faz o scrollIntoView não fazer nada;
+   - a altura muda DEPOIS do primeiro desenho (o corte de 3 linhas, as fontes),
+     então a primeira rolagem mira um lugar que se move. Daí rolar de novo dois
+     quadros depois. E piscar, para o olho achar onde parou. */
+function irParaSecao(sid){
+  const a = $('#sec-' + CSS.escape(sid));
+  if (!a) return;
+  a.hidden = false;
+  const vai = () => a.scrollIntoView({block:'start'});
+  vai(); requestAnimationFrame(() => requestAnimationFrame(vai));
+  a.classList.add('piscou'); setTimeout(() => a.classList.remove('piscou'), 1600);
+}
+
 async function abrirDoc(nome, irPara, manterScroll){
   const topo = manterScroll ? $('#principal').scrollTop : 0;
   E.doc = await api('/api/doc/' + encodeURIComponent(nome));
   const d = E.doc;
-  const secs = d.secoes.filter(s => E.visao === 'tudo' ||
+  // `s.id === irPara`: a seção pedida entra mesmo que a visão atual a filtre —
+  // sem isso não há `#sec-…` na página e não existe para onde rolar
+  const secs = d.secoes.filter(s => E.visao === 'tudo' || s.id === irPara ||
       passaVisao(s.meta, d.mtime, evsSecao(d.nome, s.id).length));
   $('#painel-docs').innerHTML = `
     <div class="cab-doc">
@@ -370,7 +389,7 @@ async function abrirDoc(nome, irPara, manterScroll){
   prepararRecolhiveis($('#painel-docs'));   // o corte de 3 linhas vale aqui também
   linksExternos($('#painel-docs'));
   desenharLado();
-  if (irPara) { const a = $('#sec-' + CSS.escape(irPara)); if (a) a.scrollIntoView({block:'start'}); }
+  if (irPara) irParaSecao(irPara);
   else $('#principal').scrollTop = topo;
 }
 
@@ -394,7 +413,11 @@ function prepararBlocos(){
     });
   });
   // destaca o bloco quando o mouse passa pela citação de uma anotação
-  $$('.rev-ancora').forEach(a => {
+  /* só as citações DESTE documento: a aba revisões também tem .rev-ancora — o
+     "a seção inteira", criado sem data-ancora — e sem o escopo o .replace()
+     quebrava nele com TypeError, parando abrirDoc ANTES da linha que rola até a
+     seção. Era por isso que o "ir ao documento" parecia quase funcionar. */
+  $$('#painel-docs .rev-ancora[data-ancora]').forEach(a => {
     const proc = a.dataset.ancora.replace(/…$/,'').slice(0, 120);
     const alvo = [...$$('.ancoravel')].find(b => normaliza(b.dataset.txt).includes(proc)
                                               || proc.includes(normaliza(b.dataset.txt).slice(0, 120)));
@@ -782,9 +805,8 @@ function janelaNova(){
       <div class="jn-erro" id="jn-erro"></div>
     </div>
     <div class="jn-pe">
-      <button class="bt-rev primario" data-jn="criar-rascunho">salvar rascunho</button>
-      <button class="bt-rev" data-jn="criar-enviar">enviar ao Claude</button>
-      <span class="jn-aviso">salvar não envia — o Claude só vê depois de "enviar"</span>
+      <button class="bt-rev primario" data-jn="criar-enviar">enviar ao Claude</button>
+      <span class="jn-aviso">ao fechar, o texto fica salvo como rascunho — o Claude só vê depois de "enviar"</span>
     </div>`;
 }
 
@@ -871,12 +893,12 @@ function janelaThread(ev){
       ${ev.estado === 'processado'
         ? '<span class="jn-aviso">encerrada — responder aqui também reabre</span>' : ''}
       ${fechada ? `<span class="jn-aviso">conversa ${esc(ev.estado)} — não aceita mensagem nova</span>`
-        : `<button class="bt-rev primario" data-jn="salvar">salvar rascunho</button>
-           <button class="bt-rev" data-jn="enviar">${enviadas.length ? 'enviar resposta' : 'enviar ao Claude'}
+        : `<button class="bt-rev primario" data-jn="enviar">${enviadas.length ? 'enviar resposta' : 'enviar ao Claude'}
            </button>
            <button class="bt-rev" data-jn="atualizar" title="buscar agora, sem esperar">atualizar</button>
            <button class="bt-rev" data-rev-acao="encerrar" data-rid="${esc(ev.id)}"
-             title="dar o assunto por resolvido">encerrar assunto</button>`}
+             title="dar o assunto por resolvido">encerrar assunto</button>
+           <span class="jn-aviso">o texto se salva sozinho — o Claude só vê depois de "enviar"</span>`}
     </div>`;
 }
 
@@ -1025,14 +1047,69 @@ function desenharJanela(){
   if (c && !E.thread.novo && !E.escolhendo) c.scrollTop = c.scrollHeight;
   const foco = $('#jn-assunto') || $('#jn-resposta'); if (foco) foco.focus();
 }
-function abrirNovaAvulsa(){ E.thread = {novo:true}; desenharJanela(); }
+/* ---------------------------------------------------------- rascunho sozinho
+   O dono escreveu uma resposta longa na janela, fechou, voltou e tinha perdido
+   tudo: só o botão "salvar rascunho" guardava. Agora o texto vai sozinho para o
+   servidor — 1,5 s depois que ele para de digitar, ao fechar ou trocar de
+   conversa, e ao sair da página. No servidor é o MESMO rascunho do botão, então
+   nunca chega ao agente antes de "enviar". Nada fica no navegador. */
+const RASC = {salvo: {}, t: null};
+function salvarRascunhoJa(saindo){
+  clearTimeout(RASC.t);
+  if (!E.thread || E.thread.grupos) return;
+  const opc = corpo => ({method: E.thread.novo ? 'POST' : 'PATCH', keepalive: !!saindo,
+                         headers: {'Content-Type': 'application/json'}, body: JSON.stringify(corpo)});
+  const falhou = err => marcarGravacao('erro', 'rascunho NÃO salvo: ' + err.message);
+  if (!E.thread.novo) {
+    const ta = $('#jn-resposta'); if (!ta) return;
+    const id = E.thread.id, txt = ta.value.trim();
+    // o que já está gravado não precisa ser regravado a cada pausa
+    if (RASC.salvo[id] === undefined) RASC.salvo[id] = ((rascunhoDe(E.thread) || {}).texto || '').trim();
+    if (RASC.salvo[id] === txt) return;
+    RASC.salvo[id] = txt;
+    fetch('/api/thread/' + id, opc({rascunho: txt}))
+      .then(r => { if (!r.ok) throw new Error('servidor respondeu ' + r.status);
+                   if (!saindo) { marcarGravacao('salvo', 'rascunho salvo'); recarregarEventos(); } })
+      .catch(err => { delete RASC.salvo[id]; falhou(err); });
+    return;
+  }
+  /* A avulsa nova só vira rascunho no servidor ao fechar ou sair: criar a
+     conversa no meio da digitação redesenharia a janela debaixo do cursor.
+     Sem assunto ela ganha um provisório, senão o servidor recusa. */
+  if (!saindo && saindo !== false) return;
+  const at = $('#jn-assunto'), tx = $('#jn-texto');
+  const texto = tx ? tx.value.trim() : '';
+  if (!texto) return;
+  const assunto = (at && at.value.trim()) ||
+    'rascunho sem assunto — ' + new Date().toLocaleString('pt-BR').slice(0, 17);
+  tx.value = '';          // não criar duas vezes se fechar e sair em seguida
+  fetch('/api/thread', opc({assunto, texto, ...lerOrgJanela()}))
+    .then(r => { if (!r.ok) throw new Error('servidor respondeu ' + r.status);
+                 if (!saindo) { marcarGravacao('salvo', 'rascunho salvo em "' + assunto + '"');
+                                recarregarEventos().then(redesenhar); } })
+    .catch(falhou);
+}
+document.addEventListener('input', e => {
+  if (e.target.id !== 'jn-resposta') return;
+  clearTimeout(RASC.t);
+  RASC.t = setTimeout(() => salvarRascunhoJa(), 1500);
+});
+/* `keepalive` no fetch: sem ele a requisição morre junto com a página */
+window.addEventListener('pagehide', () => salvarRascunhoJa(true));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && E.thread && !E.thread.novo) salvarRascunhoJa(true);
+});
+
+function abrirNovaAvulsa(){ salvarRascunhoJa(false); E.thread = {novo:true}; desenharJanela(); }
 function abrirThread(id){
+  salvarRascunhoJa(false);          // o que estava escrito na conversa anterior
   const ev = E.eventos.find(x => x.id === id);
   if (!ev) { console.warn('não achei a revisão', id); return; }
   E.thread = ev; desenharJanela();
 }
 function fecharJanela(){
   if (E.solo) return;
+  salvarRascunhoJa(false);
   E.thread = null; janelaAberta = null;   // reabrir a mesma conversa conta como abrir
   $('#janela').hidden = true; $('#janela-caixa').innerHTML = '';
 }
@@ -1771,7 +1848,10 @@ document.addEventListener('click', async ev => {
     if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;  // deixa o navegador abrir a aba
     ev.preventDefault(); ev.stopPropagation();
     const lst = fonte.closest('.ev-lista'); if (!lst) return;
-    if (lst.dataset.irDoc) { await trocarAba('docs'); return abrirDoc(lst.dataset.irDoc, lst.dataset.irSec); }
+    /* mostrarPainel, não trocarAba: trocarAba('docs') reabre o documento
+       ANTERIOR sem esperar, e esse pedido podia chegar depois deste e trocar o
+       documento de volta */
+    if (lst.dataset.irDoc) { mostrarPainel('docs'); return abrirDoc(lst.dataset.irDoc, lst.dataset.irSec); }
     if (lst.dataset.irItem) { await trocarAba('galeria'); return abrirItem(lst.dataset.irItem); }
     return; }
 
@@ -1833,7 +1913,19 @@ document.addEventListener('change', async e => {
       sg.innerHTML = `<option value="">sem grupo</option>` +
         E.grupos.map(g => `<option value="${esc(g)}" ${g===nome?'selected':''}>${esc(g)}</option>`).join('') +
         `<option value="__novo__">+ criar novo grupo…</option>`;
-      sg.value = nome; });
+      sg.value = nome;
+      /* Trocar o `value` por código NÃO dispara "change". O `change` do
+         #jn-grupo é quem faz o PATCH, e ele já voltou aqui por causa do
+         `__novo__` — então, na conversa aberta, o grupo novo aparecia
+         selecionado e a conversa nunca entrava nele. Pior: grupo é derivado
+         das revisões, então um grupo sem nenhuma some ao recarregar.
+         Nos formulários de revisão nova isso não acontece, porque lá o valor
+         só é lido na hora de salvar. */
+      if (sg.id === 'jn-grupo' && E.thread && !E.thread.novo)
+        return enviar('PATCH', '/api/thread/' + E.thread.id, lerOrgJanela()).then(() => {
+          E.thread = E.eventos.find(x => x.id === E.thread.id) || E.thread;
+          desenharRevisao(); });
+    });
 });
 document.addEventListener('keydown', e => {
   const digitando = ['TEXTAREA','INPUT'].includes(document.activeElement?.tagName);
